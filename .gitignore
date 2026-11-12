@@ -1,0 +1,26 @@
+# Бинарники компиляции
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+proxy
+backend
+
+# Тестовые бинарники
+*.test
+*.out
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Переменные окружения
+.env
+.env.local
+
+# Системные файлы
+.DS_Store
