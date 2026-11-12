@@ -5,8 +5,8 @@ bin/
 *.dll
 *.so
 *.dylib
-proxy
-backend
+/proxy
+/backend
 
 # Тестовые бинарники
 *.test
