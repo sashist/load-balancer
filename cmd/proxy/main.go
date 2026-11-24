@@ -1,3 +1,4 @@
+// Package main runs the reverse proxy server.
 package main
 
 import (
@@ -5,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"time"
 )
 
 func main() {
@@ -16,7 +18,12 @@ func main() {
 	proxy := httputil.NewSingleHostReverseProxy(targetURL)
 	slog.Info("Reverse Proxy запущен", "port", ":9000", "target",
 		targetURL.String())
-	if err = http.ListenAndServe(":9000", proxy); err != nil {
+	srv := &http.Server{
+		Addr:              ":9000",
+		Handler:           proxy,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	if err = srv.ListenAndServe(); err != nil {
 		panic(err)
 	}
 }
