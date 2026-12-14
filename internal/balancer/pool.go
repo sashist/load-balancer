@@ -3,6 +3,8 @@ package balancer
 
 import (
 	"fmt"
+	"log/slog"
+	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"sync/atomic"
@@ -25,7 +27,13 @@ func NewBackend(rawURL string) (*Backend, error) {
 		return nil, fmt.Errorf("invalid backend URL %q: scheme and host are required", rawURL)
 	}
 	reverseProxy := httputil.NewSingleHostReverseProxy(parsedURL)
+
 	backend := &Backend{URL: parsedURL, ReverseProxy: reverseProxy}
+	reverseProxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, e error) {
+		slog.Warn("backend is not available", "url", parsedURL.String(), "err", e)
+		backend.SetAlive(false)
+		http.Error(w, "bad gateway", http.StatusBadGateway)
+	}
 	backend.SetAlive(true)
 	return backend, nil
 }
@@ -49,6 +57,11 @@ type ServerPool struct {
 // NewServerPool creates an empty ServerPool.
 func NewServerPool() *ServerPool {
 	return &ServerPool{pool: make([]*Backend, 0)}
+}
+
+// Backends returns all backends in the pool.
+func (sp *ServerPool) Backends() []*Backend {
+	return sp.pool
 }
 
 // AddBackend appends a Backend to the pool.

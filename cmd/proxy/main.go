@@ -2,10 +2,13 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"go-load-balancer/internal/balancer"
+	"go-load-balancer/internal/health"
 	"log/slog"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 )
@@ -33,18 +36,31 @@ func main() {
 		}
 		b, err := balancer.NewBackend(raw)
 		if err != nil {
-			slog.Error(err.Error())
-			return
+			slog.Error("invalid backend", "url", raw, "err", err)
+			os.Exit(1)
 		}
 		sp.AddBackend(b)
 	}
+	if len(sp.Backends()) == 0 {
+		slog.Error("no backends configured")
+		os.Exit(1)
+	}
+
 	slog.Info("Reverse Proxy запущен", "port", ":"+*port)
 	srv := &http.Server{
 		Addr:              ":" + *port,
 		Handler:           lbHandler(sp),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
+	ctx, cancel := context.WithCancel(context.Background())
+	checker := health.NewChecker(sp, 10*time.Second, 2*time.Second)
+	go func() {
+		_ = checker.Start(ctx)
+	}()
 	if err := srv.ListenAndServe(); err != nil {
-		panic(err)
+		cancel()
+		slog.Error("server error", "err", err)
+		os.Exit(1)
 	}
+	cancel()
 }
