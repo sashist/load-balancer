@@ -6,6 +6,7 @@ import (
 	"flag"
 	"go-load-balancer/internal/balancer"
 	"go-load-balancer/internal/health"
+	"go-load-balancer/internal/limiter"
 	"log/slog"
 	"net/http"
 	"os"
@@ -26,6 +27,8 @@ func lbHandler(pool *balancer.ServerPool) http.HandlerFunc {
 func main() {
 	port := flag.String("port", "9000", "proxy server port")
 	backends := flag.String("backends", "http://localhost:8081,http://localhost:8082,http://localhost:8083", "proxy backends url (ip:port,)")
+	limiterCapacity := flag.Float64("capacity", 5, "capacity of proxy limiter")
+	limiterRefillRate := flag.Float64("refill-rate", 5, "refil rate limit")
 	flag.Parse()
 
 	sp := balancer.NewServerPool()
@@ -47,9 +50,11 @@ func main() {
 	}
 
 	slog.Info("Reverse Proxy запущен", "port", ":"+*port)
+	rateLimiter := limiter.NewLimiter(*limiterCapacity, *limiterRefillRate)
+	limiterHandler := rateLimiter.Middleware(lbHandler(sp))
 	srv := &http.Server{
 		Addr:              ":" + *port,
-		Handler:           lbHandler(sp),
+		Handler:           limiterHandler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	ctx, cancel := context.WithCancel(context.Background())
